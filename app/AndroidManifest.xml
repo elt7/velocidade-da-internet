@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.diego.velocidadeinternet" android:versionCode="1" android:versionName="1.0">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
+    <!-- Permissões mínimas, todas explicadas:
+         POST_NOTIFICATIONS (Android 13+): mostrar a velocidade na notificação.
+         FOREGROUND_SERVICE + FOREGROUND_SERVICE_SPECIAL_USE: manter o
+         monitoramento rodando com a notificação fixa (exigência do
+         Android 14 declarar o tipo do serviço).
+         Propositalmente SEM android.permission.INTERNET: o app só lê os
+         contadores de tráfego do sistema, não acessa a rede. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <application
+        android:label="Velocidade da Internet"
+        android:icon="@mipmap/ic_launcher"
+        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:allowBackup="false">
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <service android:name=".SpeedService" android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Mostra a velocidade de download e upload em tempo real na notificação" />
+        </service>
+    </application>
+</manifest>
