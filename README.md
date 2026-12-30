@@ -11,10 +11,13 @@ contadores de tráfego do sistema (`TrafficStats`), não acessa a rede.
 ## O que mostra
 
 - **↓ Download / ↑ Upload** em tempo real (B/s, KB/s, MB/s e Mbps),
-  atualizados a cada segundo, com suavização leve.
+  com suavização leve. Toque em **Intervalo de atualização** abaixo do botão
+  de monitoramento para escolher 1 (padrão), 2, 5 ou 10 segundos. A escolha
+  fica salva no aparelho e vale sem reiniciar o serviço.
 - **Notificação fixa** com as duas velocidades e o uso do dia; botão
   "Parar" direto na notificação. O ícone na barra de status mostra a
-  velocidade de download (ex.: `1.2M`, `350K`).
+  velocidade de download (ex.: `1.2M`, `350K`). O serviço reutiliza o bitmap
+  e só publica a notificação quando o texto ou o ícone muda.
 - **Gráfico** dos últimos 60 segundos (download verde, upload azul) e
   pico da sessão.
 - **Uso de hoje e do mês** (↓/↑), acumulado localmente no aparelho a
@@ -40,8 +43,20 @@ Nada de `INTERNET`, localização, contatos ou acesso a arquivos.
 - Depois de **reiniciar o celular**, abra o app uma vez para retomar o
   monitoramento (sem inicialização automática, para manter as
   permissões mínimas).
-- A velocidade é a média do último segundo — rajadas muito curtas
-  aparecem suavizadas.
+- Com a tela apagada, o intervalo passa para 15 segundos. O Android pode
+  adiar leituras durante o repouso. O app não mantém o aparelho acordado.
+- A velocidade usa o tempo real entre leituras. O gráfico preenche os segundos
+  de cada intervalo com a taxa suavizada daquela leitura. Intervalos maiores
+  reduzem o detalhe de picos curtos. Os totais usam os bytes dos contadores.
+
+## Testes locais com JDK 17
+
+```bash
+out=$(mktemp -d)
+src=app/src/com/diego/velocidadeinternet
+javac --release 8 -encoding UTF-8 -d "$out" "$src/Monitor.java" "$src/Fmt.java" tests/TestMonitor.java
+java -cp "$out" com.diego.velocidadeinternet.TestMonitor
+```
 
 ## Como compilar
 

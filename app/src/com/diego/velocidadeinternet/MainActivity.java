@@ -2,6 +2,7 @@ package com.diego.velocidadeinternet;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -12,8 +13,6 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -30,18 +29,11 @@ public class MainActivity extends Activity {
     static final int BG = 0xFF0F172A, CARD = 0xFF1E293B, TXT = 0xFFF1F5F9,
             MUT = 0xFF94A3B8, ACC = 0xFF4ADE80, BLUE = 0xFF38BDF8;
 
-    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable refresh = this::updateUi;
     private TextView downView, upView, downMbps, upMbps, peakView, todayView, monthView, statusView;
     private Button toggleBtn;
     private ChartView chart;
     private SharedPreferences prefs;
-
-    private final Runnable refresh = new Runnable() {
-        @Override public void run() {
-            updateUi();
-            handler.postDelayed(this, 500);
-        }
-    };
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -76,11 +68,12 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        handler.post(refresh);
+        SpeedService.observe(refresh);
+        updateUi();
     }
 
     @Override protected void onPause() {
-        handler.removeCallbacks(refresh);
+        SpeedService.removeObserver(refresh);
         super.onPause();
     }
 
@@ -226,12 +219,30 @@ public class MainActivity extends Activity {
                     SpeedService.start(this);
                 }
             }
-            handler.postDelayed(this::updateUi, 300);
         });
         root.addView(toggleBtn);
 
+        TextView interval = text("", 14, BLUE, true);
+        interval.setGravity(Gravity.CENTER);
+        interval.setPadding(0, dp(12), 0, dp(12));
+        interval.setMinHeight(dp(48));
+        String[] labels = new String[Monitor.OPTIONS.length];
+        for (int i = 0; i < labels.length; i++) labels[i] = Monitor.OPTIONS[i] + " s";
+        int selected = Monitor.optionIndex(prefs.getInt(Monitor.INTERVAL, 1));
+        interval.setText("Intervalo de atualização: " + labels[selected] + " ▾");
+        interval.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setTitle("Intervalo de atualização")
+                .setSingleChoiceItems(labels, Monitor.optionIndex(prefs.getInt(Monitor.INTERVAL, 1)),
+                        (dialog, index) -> {
+                            prefs.edit().putInt(Monitor.INTERVAL, Monitor.OPTIONS[index]).apply();
+                            interval.setText("Intervalo de atualização: " + labels[index] + " ▾");
+                            dialog.dismiss();
+                        })
+                .show());
+        root.addView(interval);
+
         TextView note = text(
-                "Como funciona: lê os contadores de tráfego do sistema a cada segundo "
+                "Com a tela apagada, o intervalo passa para 15 s. O app lê os contadores do sistema "
                 + "(Wi-Fi + dados móveis juntos). Não tem permissão de internet e não "
                 + "coleta nada. O uso do dia/mês é acumulado no aparelho enquanto o "
                 + "monitoramento está ativo. Depois de reiniciar o celular, abra o app "
@@ -248,6 +259,7 @@ public class MainActivity extends Activity {
 
     /** Gráfico simples: duas linhas (download verde, upload azul), escala automática. */
     static class ChartView extends View {
+        private final Path path = new Path();
         private final Paint grid = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint downPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint upPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -276,26 +288,23 @@ public class MainActivity extends Activity {
                 canvas.drawLine(0, y, w, y, grid);
             }
             double max = 1024;
-            synchronized (SpeedService.histDown) {
-                for (double v : SpeedService.histDown) if (v > max) max = v;
-                for (double v : SpeedService.histUp) if (v > max) max = v;
-            }
+            Monitor.History history = SpeedService.history;
+            for (double v : history.down) if (v > max) max = v;
+            for (double v : history.up) if (v > max) max = v;
             canvas.drawText(Fmt.speed(max), 4, 30, label);
-            drawLine(canvas, SpeedService.histDown, max, downPaint);
-            drawLine(canvas, SpeedService.histUp, max, upPaint);
+            drawLine(canvas, history.down, max, downPaint);
+            drawLine(canvas, history.up, max, upPaint);
         }
 
         private void drawLine(Canvas canvas, double[] hist, double max, Paint paint) {
             int w = getWidth(), h = getHeight();
             int n = hist.length;
-            Path path = new Path();
-            synchronized (SpeedService.histDown) {
-                for (int i = 0; i < n; i++) {
-                    int idx = (SpeedService.histPos + i) % n;
-                    float x = w * i / (float) (n - 1);
-                    float y = h - (float) (hist[idx] / max) * (h - 40) - 4;
-                    if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
-                }
+            path.rewind();
+            for (int i = 0; i < n; i++) {
+                int idx = (SpeedService.history.pos + i) % n;
+                float x = w * i / (float) (n - 1);
+                float y = h - (float) (hist[idx] / max) * (h - 40) - 4;
+                if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
             }
             canvas.drawPath(path, paint);
         }
