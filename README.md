@@ -76,6 +76,22 @@ Alternativa: coloque `tools/jdk` e `tools/sdk` dentro do projeto que o
 - Pacote: `com.diego.velocidadeinternet`
 - minSdk 26 (Android 8) · targetSdk 34 (Android 14)
 
+
+## Preparar uma release
+
+O comando padrão `./build.sh` gera um APK para teste local. Não publique esse APK: se a chave local estiver ausente, o modo de teste pode gerar outra assinatura.
+
+Para preparar um APK compatível com a assinatura das releases existentes, use a chave original guardada com segurança (não a inclua no Git) e indique um caminho de saída novo:
+
+```bash
+RELEASE=1 RELEASE_KEYSTORE=/caminho/seguro/chave-original.keystore \
+  OUTPUT=/caminho/novo/velocidade-da-internet-release.apk ./build.sh
+```
+
+O modo `RELEASE=1` nunca gera uma chave, verifica o SHA-256 do certificado, o pacote e a versão do APK, e recusa sobrescrever o arquivo de destino. O certificado esperado corresponde ao APK publicado atual. Isso preserva a compatibilidade desta distribuição existente, sem afirmar que uma chave de debug seja ideal para uma nova distribuição.
+
+A publicação no GitHub continua manual e exige revisão: use uma nova versão e tag no commit exato utilizado para o build (`git rev-parse HEAD`), sem alterar tags existentes ou substituir downloads já publicados. Se uma tag/release já existe, interrompa e revise antes de publicar.
+
 ## Licença
 
 MIT — veja [LICENSE](LICENSE).
